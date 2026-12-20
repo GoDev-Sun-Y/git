@@ -1,0 +1,112 @@
+# Zabbix 7.0 LTS 监控环境（独立部署，不修改原有 xmind-deploy/docker-compose.yml）
+# 组件：zabbix-mysql(mysql:8.0) + zabbix-server + zabbix-web(Nginx) + zabbix-agent2
+# 说明：Zabbix 7.0 支持 MySQL 8.0（8.0 要求 >= 8.4，所以 7.0 可直接复用你现有的 mysql:8.0 镜像）
+# 用法：docker compose -f docker-compose.yml up -d
+# 访问：http://localhost:8080  默认账号 Admin / zabbix
+# 镜像（需已拉取）：
+#   zabbix/zabbix-server-mysql:alpine-7.0-latest
+#   zabbix/zabbix-web-nginx-mysql:alpine-7.0-latest
+#   zabbix/zabbix-agent2:alpine-7.0-latest
+#   mysql:8.0
+
+name: zabbix
+
+services:
+  zabbix-mysql:
+    image: mysql:8.0
+    container_name: zabbix-mysql
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_bin
+      - --log_bin_trust_function_creators=1
+    environment:
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pwd
+      MYSQL_ROOT_PASSWORD: zabbix_root_pwd
+      TZ: Asia/Shanghai
+    volumes:
+      - zabbix_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - zabbix-net
+
+  zabbix-server:
+    image: zabbix/zabbix-server-mysql:alpine-7.0-latest
+    container_name: zabbix-server
+    restart: unless-stopped
+    depends_on:
+      zabbix-mysql:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: zabbix-mysql
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pwd
+      MYSQL_ROOT_PASSWORD: zabbix_root_pwd
+      ZBX_CACHE_SIZE: 128M
+      TZ: Asia/Shanghai
+    ports:
+      - "10051:10051"
+    networks:
+      - zabbix-net
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-mysql:alpine-7.0-latest
+    container_name: zabbix-web
+    restart: unless-stopped
+    depends_on:
+      zabbix-mysql:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    environment:
+      ZBX_SERVER_HOST: zabbix-server
+      ZBX_SERVER_PORT: 10051
+      DB_SERVER_HOST: zabbix-mysql
+      MYSQL_DATABASE: zabbix
+      MYSQL_USER: zabbix
+      MYSQL_PASSWORD: zabbix_pwd
+      PHP_TZ: Asia/Shanghai
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    networks:
+      - zabbix-net
+
+  zabbix-agent2:
+    image: zabbix/zabbix-agent2:alpine-7.0-latest
+    container_name: zabbix-agent2
+    restart: unless-stopped
+    # 以 root 运行，确保能读 /var/run/docker.sock（否则 Docker 插件无权限）
+    user: "0:0"
+    depends_on:
+      - zabbix-server
+    environment:
+      ZBX_HOSTNAME: zabbix-agent2
+      ZBX_SERVER_HOST: zabbix-server
+      TZ: Asia/Shanghai
+    ports:
+      - "10050:10050"
+    volumes:
+      # Docker 插件默认 Endpoint 就是 unix:///var/run/docker.sock，挂载即可
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - zabbix-net
+      - 1panel-network
+
+networks:
+  zabbix-net:
+    driver: bridge
+  # 现有 xmind-deploy 创建的桥接网络（实际名称 1panel-network）
+  1panel-network:
+    external: true
+
+volumes:
+  zabbix_mysql_data:

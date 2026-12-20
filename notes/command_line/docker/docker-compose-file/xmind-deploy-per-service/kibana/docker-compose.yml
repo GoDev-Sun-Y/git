@@ -1,0 +1,18 @@
+# 依赖 elasticsearch 已启动；两者共用 1panel-network，容器名 elasticsearch 可直接解析。
+# 注意：9201 只是宿主机映射端口，容器内 ES 仍监听 9200，所以这里必须写 9200。
+services:
+  kibana:
+    image: kibana:7.17.6
+    container_name: kibana
+    restart: always
+    ports:
+      - "5601:5601"
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    name: 1panel-network
+    driver: bridge

@@ -1,0 +1,21 @@
+services:
+  redis:
+    image: redis:7.2
+    container_name: redis
+    restart: always
+    # 如需密码：command: redis-server --appendonly yes --requirepass '<密码>'
+    command: redis-server --appendonly yes --protected-mode no
+    ports:
+      - "0.0.0.0:6379:6379"
+    volumes:
+      - redis_data_fix:/data
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    name: 1panel-network
+    driver: bridge
+
+volumes:
+  redis_data_fix:
