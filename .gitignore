@@ -1,0 +1,9 @@
+.idea/
+.vscode/
+__pycache__/
+*.py[cod]
+.pydeps/
+.workbuddy/
+desktop.ini
+Thumbs.db
+.DS_Store
