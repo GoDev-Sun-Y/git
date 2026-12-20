@@ -7,3 +7,6 @@ __pycache__/
 desktop.ini
 Thumbs.db
 .DS_Store
+
+# 不上传的单个笔记文件
+1panel相关知识与指令.xmind

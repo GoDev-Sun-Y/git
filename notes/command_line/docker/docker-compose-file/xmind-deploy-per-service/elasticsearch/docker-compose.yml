@@ -1,0 +1,24 @@
+# 宿主机 9200 被占用，映射为 9201:9200；容器内仍监听 9200
+services:
+  elasticsearch:
+    image: elasticsearch:7.17.6
+    container_name: elasticsearch
+    restart: always
+    environment:
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+      discovery.type: single-node
+    ports:
+      - "9201:9200"
+      - "9300:9300"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    name: 1panel-network
+    driver: bridge
+
+volumes:
+  es_data:

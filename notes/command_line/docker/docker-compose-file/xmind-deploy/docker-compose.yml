@@ -1,0 +1,166 @@
+# 由 docker-deploy.xmind 汇总的一键部署文件
+# 用法：docker compose config 校验 → docker compose up -d
+# 注意：以下端口/密码均来自原笔记，部署到公网前请按需修改。
+
+services:
+  # ---------- Redis ----------
+  redis:
+    image: redis:7.2
+    container_name: redis
+    restart: always
+    # 笔记里的 "redis-server" 按 redis-server 处理；如需密码，改成：
+    # command: redis-server --appendonly yes --requirepass '<密码>'
+    command: redis-server --appendonly yes --protected-mode no
+    ports:
+      - "0.0.0.0:6379:6379"
+    volumes:
+      - redis_data_fix:/data
+    networks:
+      - app-net
+
+  # ---------- MongoDB（原笔记写作 mangodb）----------
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: "123456"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - app-net
+
+  # ---------- Portainer ----------
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    restart: always
+    ports:
+      - "9000:9000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    networks:
+      - app-net
+
+  # ---------- Kafka（本地 WSL 方案：Confluent KRaft 单节点 + 双监听器）----------
+  kafka:
+    image: confluentinc/cp-kafka:7.9.2
+    container_name: kafka
+    restart: unless-stopped
+    hostname: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      # KRaft 单机模式
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:9093'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      # Confluent 官方镜像必须的集群 ID（Base64 UUID 格式）
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+      # 监听器：容器内用 INTERNAL，宿主机/本机代码用 EXTERNAL
+      KAFKA_LISTENERS: 'INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093'
+      KAFKA_ADVERTISED_LISTENERS: 'INTERNAL://kafka:29092,EXTERNAL://localhost:9092'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'INTERNAL'
+      # 单机副本降级
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      # 数据存储目录
+      KAFKA_LOG_DIRS: '/var/lib/kafka/data'
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - app-net
+
+  # ---------- Elasticsearch ----------
+  # 原笔记用 /mydata/elasticsearch/data 绑定挂载，改为命名卷以实现免预处理一键部署
+  elasticsearch:
+    image: elasticsearch:7.17.6
+    container_name: elasticsearch
+    restart: always
+    environment:
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+      discovery.type: single-node
+    ports:
+      - "9201:9200"
+      - "9300:9300"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - app-net
+
+  # ---------- Kibana ----------
+  # 原笔记手动建 es-net 再 connect，统一 compose 后同网络即可直连
+  kibana:
+    image: kibana:7.17.6
+    container_name: kibana
+    restart: always
+    depends_on:
+      - elasticsearch
+    ports:
+      - "5601:5601"
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    networks:
+      - app-net
+
+  # ---------- MySQL 8 ----------
+  mysql8:
+    image: mysql:8.0
+    container_name: mysql8
+    restart: always
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: "root"
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data_new:/var/lib/mysql
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    networks:
+      - app-net
+
+  # ---------- Nacos ----------
+  # 默认账号密码：nacos / nacos；token 建议部署前重新生成：openssl rand -hex 32
+  nacos:
+    image: nacos/nacos-server:v3.3.0
+    container_name: nacos
+    restart: always
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: "a1cb7eb6ebf956243a1670b42e822a9f23df1c08eafeb8eb3ff4632388fd8fd2"
+      NACOS_AUTH_IDENTITY_KEY: serverIdentity
+      NACOS_AUTH_IDENTITY_VALUE: security
+    ports:
+      - "18080:8080"
+      - "8848:8848"
+      - "9848:9848"
+    networks:
+      - app-net
+
+networks:
+  # 对应原笔记的 1panel-network；不存在会自动创建，已存在则复用
+  app-net:
+    name: 1panel-network
+    driver: bridge
+
+volumes:
+  redis_data_fix:
+  mongo_data:
+  portainer_data:
+  kafka_data:
+  es_data:
+  mysql_data_new:

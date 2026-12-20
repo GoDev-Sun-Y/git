@@ -1,0 +1,43 @@
+# 本地 WSL 方案：Confluent KRaft 单节点 + 双监听器
+# INTERNAL://kafka:29092 供容器内其他服务连接；EXTERNAL://localhost:9092 供宿主机连接
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.9.2
+    container_name: kafka
+    restart: unless-stopped
+    hostname: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      # KRaft 单机模式
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:9093'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      # Confluent 官方镜像必须的集群 ID（Base64 UUID 格式）
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+      # 监听器：容器内用 INTERNAL，宿主机/本机代码用 EXTERNAL
+      KAFKA_LISTENERS: 'INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093'
+      KAFKA_ADVERTISED_LISTENERS: 'INTERNAL://kafka:29092,EXTERNAL://localhost:9092'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'INTERNAL'
+      # 单机副本降级
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+      # 数据存储目录
+      KAFKA_LOG_DIRS: '/var/lib/kafka/data'
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    name: 1panel-network
+    driver: bridge
+
+volumes:
+  kafka_data:

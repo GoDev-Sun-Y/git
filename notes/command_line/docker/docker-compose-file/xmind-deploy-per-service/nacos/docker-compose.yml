@@ -1,0 +1,23 @@
+# 默认账号密码：nacos / nacos；token 建议部署前重新生成：openssl rand -hex 32
+services:
+  nacos:
+    image: nacos/nacos-server:v3.3.0
+    container_name: nacos
+    restart: always
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: "a1cb7eb6ebf956243a1670b42e822a9f23df1c08eafeb8eb3ff4632388fd8fd2"
+      NACOS_AUTH_IDENTITY_KEY: serverIdentity
+      NACOS_AUTH_IDENTITY_VALUE: security
+    ports:
+      - "18080:8080"
+      - "8848:8848"
+      - "9848:9848"
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    name: 1panel-network
+    driver: bridge
