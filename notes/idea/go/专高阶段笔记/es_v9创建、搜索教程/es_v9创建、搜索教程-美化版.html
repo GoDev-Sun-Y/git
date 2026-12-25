@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>es_v9创建、搜索教程</title>
+  <style>
+    :root {
+      --paper: #f6f3ec;
+      --paper-strong: #fffdf8;
+      --ink: #172033;
+      --ink-muted: #5d6577;
+      --line: #d8d2c4;
+      --line-strong: #b9b09c;
+      --accent: #2f4cff;
+      --accent-soft: #e8ecff;
+      --code-bg: #111827;
+      --code-ink: #e7ecff;
+      --shadow: 0 24px 70px rgba(31, 37, 53, 0.12);
+      --serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", STSong, serif;
+      --sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--paper);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.85;
+      background-color: var(--paper);
+      background-image:
+        linear-gradient(rgba(23, 32, 51, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(23, 32, 51, 0.035) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+
+    .progress {
+      position: fixed;
+      inset: 0 auto auto 0;
+      height: 3px;
+      width: 0;
+      background: var(--accent);
+      z-index: 50;
+      transition: width 0.08s linear;
+    }
+
+    .shell {
+      position: relative;
+      max-width: 1080px;
+      margin: 56px auto 80px;
+      padding: 0 28px;
+    }
+
+    .shell::before {
+      content: "";
+      position: fixed;
+      top: 96px;
+      bottom: 96px;
+      left: 50%;
+      width: min(1080px, calc(100% - 56px));
+      transform: translateX(-50%);
+      border-left: 1px solid rgba(47, 76, 255, 0.16);
+      border-right: 1px solid rgba(23, 32, 51, 0.08);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .document {
+      position: relative;
+      background: var(--paper-strong);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .document::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 6px;
+      background: var(--accent);
+    }
+
+    section {
+      position: relative;
+      padding: 52px 68px 46px;
+    }
+
+    section + section {
+      border-top: 1px solid var(--line);
+    }
+
+    section::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 52px;
+      width: 18px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    h1, h2 {
+      font-family: var(--serif);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.35;
+      margin: 0 0 26px;
+    }
+
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3.4rem);
+      color: var(--ink);
+    }
+
+    h1::after {
+      content: "";
+      display: block;
+      width: 82px;
+      height: 6px;
+      margin-top: 18px;
+      background: var(--accent);
+      border-radius: 99px;
+    }
+
+    h2 {
+      font-size: clamp(1.55rem, 3.4vw, 2.15rem);
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 18px;
+      color: var(--ink-muted);
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+      border-bottom: 1px solid rgba(47, 76, 255, 0.32);
+      word-break: break-all;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    a:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .path {
+      display: inline-block;
+      max-width: 100%;
+      padding: 10px 16px;
+      margin: 4px 0 22px;
+      font-family: var(--mono);
+      font-size: 0.94rem;
+      color: var(--code-ink);
+      background: var(--code-bg);
+      border-left: 4px solid var(--accent);
+      border-radius: 3px;
+      word-break: break-all;
+    }
+
+    .url-line {
+      margin-bottom: 10px;
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      color: var(--ink-muted);
+    }
+
+    .link-line {
+      margin-bottom: 26px;
+    }
+
+    figure {
+      margin: 22px 0 30px;
+      padding: 0;
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: #fff;
+      box-shadow: 0 12px 30px rgba(23, 32, 51, 0.1);
+      cursor: zoom-in;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    figure img:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 18px 42px rgba(47, 76, 255, 0.16);
+    }
+
+    .terms {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px 18px;
+      margin-top: 26px;
+    }
+
+    .terms div {
+      padding: 10px 14px;
+      border-left: 2px solid var(--line-strong);
+      background: rgba(232, 236, 255, 0.36);
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      color: var(--ink);
+    }
+
+    .rule {
+      height: 1px;
+      margin: 0;
+      border: 0;
+      background: linear-gradient(90deg, var(--accent), var(--line) 42%, transparent);
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 32px;
+      background: rgba(10, 15, 28, 0.86);
+      z-index: 100;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open { display: grid; }
+
+    .lightbox img {
+      max-width: min(1400px, 100%);
+      max-height: 88vh;
+      object-fit: contain;
+      border-radius: 4px;
+      background: #fff;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+    }
+
+    @media (max-width: 760px) {
+      .shell { margin: 24px auto 48px; padding: 0 14px; }
+      .shell::before { display: none; }
+      section { padding: 38px 24px 34px; }
+      section::after { top: 38px; }
+      body { font-size: 15px; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .progress, .lightbox { display: none !important; }
+      .shell { margin: 0; padding: 0; }
+      .shell::before { display: none; }
+      .document { border: 0; box-shadow: none; }
+      section { padding: 24px 0; break-inside: avoid; }
+      figure img { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress" id="progress"></div>
+
+  <main class="shell">
+    <article class="document">
+      <section>
+        <h1>包名</h1>
+        <div class="path">"github.com/elastic/go-elasticsearch/v9"</div>
+        <p>导入时因为与框架自带的go-elasticsearch包名冲突，导入包后需要手动设置v9版本的别名</p>
+        <figure><img src="images/markdown_asset_54497e3964f34b37023f1fb4c70006c11a5191e813c28ab21dfc7730c51dc032.png" alt="image.png"></figure>
+      </section>
+
+      <hr class="rule">
+
+      <section>
+        <h2>创建客户端</h2>
+        <p>go操作es官网首页</p>
+        <p class="url-line"><a href="https://www.elastic.co/docs/reference/elasticsearch/clients/go">https://www.elastic.co/docs/reference/elasticsearch/clients/go</a></p>
+        <p class="link-line"><a href="https://www.elastic.co/docs/reference/elasticsearch/clients/go">代码复制链接</a></p>
+        <p>文档源码</p>
+        <figure><img src="images/markdown_asset_4204a45446d7ae064be94cc76f7d4901362495b8aa653d53331e5ac8472175ac.png" alt="image.png"></figure>
+        <p>实现需要更改包名为自定义包名，此处使用newEs</p>
+        <figure><img src="images/markdown_asset_2695b37602a1d238db59de5e48157f04df9b188252b5241fdffbe0fdb12b5dfc.png" alt="image.png"></figure>
+      </section>
+
+      <hr class="rule">
+
+      <section>
+        <h2>实现添加功能<a href="https://www.elastic.co/docs/reference/elasticsearch/clients/go/using-the-api/crud-operations">https://www.elastic.co/docs/reference/elasticsearch/clients/go/using-the-api/crud-operations</a></h2>
+        <p class="link-line"><a href="https://www.elastic.co/docs/reference/elasticsearch/clients/go/using-the-api/crud-operations">代码复制链接</a></p>
+        <figure><img src="images/markdown_asset_8ab466395c9bc3b41f87a036f805f122b606704759503f30bca6b3bff6d9b0aa.png" alt="image.png"></figure>
+        <figure><img src="images/markdown_asset_855d7763a896838b7aecf34f8831cc3d8e95bc2dd0b3288b10905c78267accbf.png" alt="image.png"></figure>
+        <div class="terms">
+          <div>index：索引名称</div>
+          <div>id：主键id</div>
+          <div>document：具体内容</div>
+          <div>do：执行上下文</div>
+        </div>
+      </section>
+
+      <hr class="rule">
+
+      <section>
+        <h2>es实现match搜索</h2>
+        <p class="url-line"><a href="https://www.elastic.co/docs/reference/elasticsearch/clients/go/using-the-api/searching">https://www.elastic.co/docs/reference/elasticsearch/clients/go/using-the-api/searching</a></p>
+        <p class="link-line"><a href="https://www.elastic.co/docs/reference/elasticsearch/clients/go/using-the-api/searching">代码复制链接</a></p>
+        <figure><img src="images/markdown_asset_8f561f7245afcfc06dd6956e6e40032cd1273cf13273c95a0dfac1a0d4bce2ec.png" alt="image.png"></figure>
+        <figure><img src="images/markdown_asset_e6ded44fecc9a8f4ed43a878776fcb774d27b765679b4b3e6fafeb82cc1a29f2.png" alt="image.png"></figure>
+        <p>因为使用这条语句在req.Title为空时，搜索出来的是空值，所以需要对原代码进行改动，改动代码如下：</p>
+        <figure><img src="images/markdown_asset_68459ed066a32d061439713a3adef1ed0073dc580670231970cd1f88cef94b86.png" alt="image.png"></figure>
+        <p>这样在req.Title为空时，搜索的就是展示全部信息了</p>
+        <p>最后，将得到的res进行格式转换：</p>
+        <figure><img src="images/markdown_asset_62cf25aa203f55202993b11a48c7a8bc288c3b9aa2e27d6c172c7fc9c2c36ba4.png" alt="image.png"></figure>
+      </section>
+
+      <hr class="rule">
+    </article>
+  </main>
+
+  <div class="lightbox" id="lightbox">
+    <img id="lightboxImage" alt="">
+  </div>
+
+  <script>
+    const progress = document.getElementById("progress");
+    const lightbox = document.getElementById("lightbox");
+    const lightboxImage = document.getElementById("lightboxImage");
+
+    function updateProgress() {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      const value = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
+      progress.style.width = value + "%";
+    }
+
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    updateProgress();
+
+    document.querySelectorAll("figure img").forEach(function (img) {
+      img.addEventListener("click", function () {
+        lightboxImage.src = img.src;
+        lightbox.classList.add("open");
+      });
+    });
+
+    lightbox.addEventListener("click", function () {
+      lightbox.classList.remove("open");
+      lightboxImage.src = "";
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        lightbox.classList.remove("open");
+        lightboxImage.src = "";
+      }
+    });
+  </script>
+</body>
+</html>
